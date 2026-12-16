@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "created": "2026-12-15",
+  "paths": {
+    "root": "D:/AI3D",
+    "inbox": "D:/AI3D/inbox",
+    "jobs": "D:/AI3D/jobs",
+    "presets": "D:/AI3D/presets",
+    "bambu_studio": "D:/拓竹/Bambu Studio/bambu-studio.exe",
+    "bambu_resources": "D:/拓竹/Bambu Studio/resources",
+    "solidworks": "C:/Program Files/SOLIDWORKS Corp/SOLIDWORKS/SLDWORKS.exe",
+    "blender": null
+  },
+  "printer": {
+    "model": "Bambu Lab P1S",
+    "printer_model_id": "C12",
+    "nozzle_diameter": 0.4,
+    "machine_preset": "Bambu Lab P1S 0.4 nozzle",
+    "process_preset": "0.20mm Standard @BBL X1C",
+    "filament_preset": "Generic PETG",
+    "bed_type": "Textured PEI Plate",
+    "bed_type_bambox": "textured_plate",
+    "mode": null,
+    "ip": null,
+    "serial": null,
+    "access_code_env": "BAMBU_ACCESS_CODE",
+    "ip_env": "BAMBU_IP",
+    "serial_env": "BAMBU_SN",
+    "design_limit_mm": 240
+  },
+  "modeling": {
+    "default_route": "ai",
+    "routes": {
+      "ai": "外观/手办/摆件：云端图生 3D + Blender 后处理",
+      "solidworks": "功能/工业/配合件：SolidWorks 2026 参数化建模",
+      "replica": "真实物体复刻：摄影测量/扫描 + Blender 清理"
+    },
+    "providers": [
+      "tencent-tokenhub:hy-3d-3.6",
+      "tencent-tokenhub:rodin-gen-3d-2.5",
+      "tripo:h3.5"
+    ],
+    "candidates_per_round": 3,
+    "budget_cny_per_round": 30,
+    "max_rounds": 2,
+    "cloud_upload_consent": false,
+    "api_key_env": {
+      "tencent_tokenhub": "TENCENT_TOKENHUB_API_KEY",
+      "tripo": "TRIPO_API_KEY"
+    }
+  },
+  "review": {
+    "gates": ["G1", "G2", "G3"],
+    "mode": "chat",
+    "require_explicit_approval": true
+  },
+  "print": {
+    "auto_start_requires_gate": "G3",
+    "require_gateway": true,
+    "lan_only_mode": "A",
+    "fallback_mode": "B"
+  }
+}

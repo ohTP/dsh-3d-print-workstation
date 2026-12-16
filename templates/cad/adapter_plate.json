@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "name": "adapter_plate_60x40",
+  "description": "60x40x8 mm adapter plate with 4x d5 mounting holes, a 20x20x10 boss, a 12x8x4 pocket and a central d4 through hole.",
+  "units": "mm",
+  "features": [
+    {
+      "id": "base_plate",
+      "op": "add",
+      "profile": {"type": "rect", "cx": 0, "cy": 0, "w": 60, "h": 40},
+      "z": 0,
+      "height": 8,
+      "holes": [
+        {"cx": -22, "cy": -12, "d": 5},
+        {"cx": 22, "cy": -12, "d": 5},
+        {"cx": -22, "cy": 12, "d": 5},
+        {"cx": 22, "cy": 12, "d": 5}
+      ]
+    },
+    {
+      "id": "center_boss",
+      "op": "add",
+      "profile": {"type": "rect", "cx": 0, "cy": 0, "w": 20, "h": 20},
+      "z": 8,
+      "height": 10
+    },
+    {
+      "id": "top_pocket",
+      "op": "cut",
+      "profile": {"type": "rect", "cx": 0, "cy": 0, "w": 12, "h": 8},
+      "z": 14,
+      "depth": 4
+    },
+    {
+      "id": "center_hole",
+      "op": "cut",
+      "profile": {"type": "circle", "cx": 0, "cy": 0, "d": 4},
+      "z": 0,
+      "through": true
+    }
+  ]
+}

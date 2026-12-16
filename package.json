@@ -1,0 +1,70 @@
+{
+  "name": "dsh-3d-print-workstation",
+  "version": "1.4.1",
+  "description": "A DeepSeek Harness (DSH) plugin + local Windows workflow for Bambu Lab P1S 3D printing: SolidWorks/AI modeling handoff, G1/G2/G3 review gates, Bambu Studio slicing, optional LAN auto-send, live print status and controls.",
+  "private": false,
+  "type": "module",
+  "license": "MIT",
+  "icon": "./icon.svg",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "dsh",
+    "3d-printing",
+    "bambu-lab",
+    "p1s",
+    "solidworks",
+    "bambu-studio",
+    "slice",
+    "gcode"
+  ],
+  "author": "ohTP",
+  "homepage": "https://github.com/ohTP/dsh-3d-print-workstation#readme",
+  "bugs": {
+    "url": "https://github.com/ohTP/dsh-3d-print-workstation/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ohTP/dsh-3d-print-workstation.git"
+  },
+  "engines": {
+    "dsh": ">=0.3.0-rc.3"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib/*.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "LICENSE",
+    "requirements.txt",
+    "scripts/",
+    "config/workflow.json",
+    "config/.env.example",
+    "templates/",
+    "docs/",
+    "skill/"
+  ],
+  "scripts": {
+    "check": "node --check index.js && node --check client.js && node --check lib/data.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}

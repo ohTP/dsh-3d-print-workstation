@@ -1,0 +1,13 @@
+# Tested with Python 3.12 on Windows 11 (2026-12-16).
+# Install: uv pip install --python .venv\Scripts\python.exe -r requirements.txt
+bambox[thumbnail]==0.6.3
+trimesh==5.2.5
+Pillow==13.0.0
+numpy==2.5.5
+scipy==1.18.1
+manifold3d==4.0.0
+paho-mqtt==2.2.0
+pywin32==312; sys_platform == "win32"
+
+# Optional mesh QA (doctor.py reports it if missing):
+# pymeshlab

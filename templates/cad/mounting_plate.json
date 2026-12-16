@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "name": "mounting_plate_80x50",
+  "description": "80x50x6 mm mounting plate with 4x d5.5 through holes.",
+  "units": "mm",
+  "features": [
+    {
+      "id": "plate",
+      "op": "add",
+      "profile": {"type": "rect", "cx": 0, "cy": 0, "w": 80, "h": 50},
+      "z": 0,
+      "height": 6,
+      "holes": [
+        {"cx": -30, "cy": -17.5, "d": 5.5},
+        {"cx": 30, "cy": -17.5, "d": 5.5},
+        {"cx": -30, "cy": 17.5, "d": 5.5},
+        {"cx": 30, "cy": 17.5, "d": 5.5}
+      ]
+    }
+  ]
+}

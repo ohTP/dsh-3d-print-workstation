@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "3D print workstation",
+    "description": "A local review and print workbench for the AI3D / Bambu Lab P1S workflow. Open it from the 3D print icon in the sidebar: review jobs, approve G1 model / G2 slice / G3 print gates, run slicing after G1, inspect slice reports, and (in Plan A) auto-upload/start after G3 with live progress and pause/resume/stop controls. Approvals call the same D:\\AI3D jobctl gates as the chat workflow. No credentials or access codes are stored or shown by the plugin."
+  }
+}

@@ -1,0 +1,32 @@
+# Secrets and local printer/API configuration
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Local Python environment and caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+uv.lock
+
+# Node / packaging artifacts
+node_modules/
+*.tgz
+*.zip
+dist/
+release/
+
+# Runtime state (jobs and inbox contents are user data)
+jobs/*
+!jobs/.gitkeep
+inbox/*
+!inbox/README.md
+examples/
+presets/
+
+# Logs and OS noise
+*.log
+.DS_Store
+Thumbs.db

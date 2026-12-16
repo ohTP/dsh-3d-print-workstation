@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="3D print cube and nozzle icon">
+  <path d="M18 6.4 29 12.4v11.6L18 30 7 23.9V12.4L18 6.4Z" fill="none" stroke="#2a9d8f" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M7.2 12.6 18 18.8l10.8-6.2M18 18.8v10.9" fill="none" stroke="#2a9d8f" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M18 10v4.8" fill="none" stroke="#d99a2b" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="18" cy="15" r="1.8" fill="#d99a2b"/>
+  <path d="M14.8 30.4h6.4" fill="none" stroke="#d99a2b" stroke-width="2" stroke-linecap="round"/>
+</svg>

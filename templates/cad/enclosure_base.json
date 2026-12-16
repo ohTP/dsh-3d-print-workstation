@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "name": "enclosure_base_80x50x25",
+  "description": "Simple open-top enclosure base: 80x50x25 mm outer box with a 3 mm floor and 2.5 mm walls.",
+  "units": "mm",
+  "features": [
+    {
+      "id": "outer_box",
+      "op": "add",
+      "profile": {"type": "rect", "cx": 0, "cy": 0, "w": 80, "h": 50},
+      "z": 0,
+      "height": 25
+    },
+    {
+      "id": "cavity",
+      "op": "cut",
+      "profile": {"type": "rect", "cx": 0, "cy": 0, "w": 75, "h": 45},
+      "z": 3,
+      "depth": 22
+    }
+  ]
+}
