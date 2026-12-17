@@ -7,6 +7,8 @@ Commands:
   state --job ID --to STATE              advance non-gate lifecycle state
   approve --job ID --gate G1|G2|G3 ...   record explicit user approval (binds file hash)
   feedback --job ID --gate G1|G2|G3 --note TEXT   record a change request (no approval)
+  set-material --job ID --material PLA   change the job material (source of truth for slicing)
+  adopt-package --job ID [--note TEXT]   treat the current (user-modified) print package as authoritative
   reopen --job ID --stage model|slice|print   invalidate later gates after a change
   undo --job ID                          step back one state/gate (misclick recovery)
   verify --job ID                        verify approved file hashes still match
@@ -14,7 +16,9 @@ Commands:
 from __future__ import annotations
 
 import argparse
+import re
 import sys
+import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -57,6 +61,129 @@ def rel(job: Path, value: Path) -> str:
         return value.resolve().relative_to(job.resolve()).as_posix()
     except ValueError:
         return str(value.resolve())
+
+
+def material_options(cfg: dict) -> list[dict]:
+    raw = (cfg.get("printer") or {}).get("materials") or []
+    out: list[dict] = []
+    for item in raw:
+        if isinstance(item, str):
+            item = {"id": item, "label": item, "preset": item, "filament_type": item}
+        if not isinstance(item, dict):
+            continue
+        mid = str(item.get("id") or item.get("label") or "").strip()
+        preset = str(item.get("preset") or "").strip()
+        if not mid or not preset:
+            continue
+        out.append(
+            {
+                "id": mid,
+                "label": str(item.get("label") or mid),
+                "preset": preset,
+                "filament_type": str(item.get("filament_type") or item.get("label") or mid),
+            }
+        )
+    if not out:
+        preset = str((cfg.get("printer") or {}).get("filament_preset") or "Generic PLA")
+        out.append({"id": preset.split()[-1], "label": preset.split()[-1], "preset": preset, "filament_type": preset.split()[-1]})
+    return out
+
+
+def find_material(cfg: dict, value: str | None) -> dict | None:
+    if not value:
+        return None
+    wanted = str(value).strip().lower()
+    for material in material_options(cfg):
+        if wanted in {material["id"].lower(), material["label"].lower(), material["preset"].lower()}:
+            return material
+    return None
+
+
+def current_material(cfg: dict, manifest: dict) -> dict:
+    options = material_options(cfg)
+    choice = manifest.get("material_choice") or {}
+    if choice.get("id"):
+        for material in options:
+            if material["id"].lower() == str(choice["id"]).lower():
+                return {**material, **{k: choice[k] for k in ("source", "updated_at", "note") if choice.get(k)}}
+    brief_value = str((manifest.get("brief") or {}).get("material") or "").strip().lower()
+    if brief_value:
+        for material in options:
+            if brief_value in {material["id"].lower(), material["label"].lower(), material["preset"].lower()}:
+                return material
+    default_preset = str((cfg.get("printer") or {}).get("filament_preset") or "")
+    for material in options:
+        if material["preset"] == default_preset:
+            return material
+    return options[0]
+
+
+def detect_materials(cfg: dict, text: str) -> list[dict]:
+    """Return materials explicitly named in text (longest id first, ASCII boundaries)."""
+    found: list[dict] = []
+    for material in sorted(material_options(cfg), key=lambda m: max(len(m["id"]), len(m["label"])), reverse=True):
+        for token in {material["id"], material["label"]}:
+            pattern = re.compile(r"(?<![A-Za-z0-9-])" + re.escape(token) + r"(?![A-Za-z0-9-])", re.I)
+            if pattern.search(text or ""):
+                if material not in found:
+                    found.append(material)
+                break
+    return found
+
+
+MATERIAL_REOPEN_STATES = {"slice_review", "ready_to_print", "printing_authorized"}
+MATERIAL_ALLOWED_STATES = {
+    "intake", "modeling", "model_review", "slice_ready",
+    "slice_review", "ready_to_print", "printing_authorized",
+}
+
+
+def apply_material(job: Path, manifest: dict, cfg: dict, material: dict, *, source: str, note: str = "") -> dict:
+    """Persist the user's material choice and invalidate stale slice/print gates."""
+    state = manifest["state"]
+    if state not in MATERIAL_ALLOWED_STATES:
+        common.fail(f"Cannot change material in state '{state}'.")
+    before = current_material(cfg, manifest)
+    choice = {
+        "id": material["id"],
+        "label": material["label"],
+        "preset": material["preset"],
+        "filament_type": material.get("filament_type") or material["label"],
+        "source": source,
+        "updated_at": common.now_iso(),
+    }
+    if note:
+        choice["note"] = note[:500]
+    manifest.setdefault("brief", {})["material"] = choice["label"]
+    manifest["material_choice"] = choice
+    manifest.setdefault("material_history", []).append({**choice, "state_before": state})
+    reopened = False
+    if state in MATERIAL_REOPEN_STATES:
+        for gate in ("G2", "G3"):
+            manifest.setdefault("gates", {})[gate] = {"status": "pending"}
+        manifest["state"] = "slice_ready"
+        reopened = True
+    common.append_event(
+        manifest,
+        "material_changed",
+        f"material {before['id']} -> {choice['id']} ({choice['preset']}); source={source}" + (f"; note={note[:200]}" if note else ""),
+        state_before=state,
+        state_after=manifest["state"],
+        material_before=before["id"],
+        material_after=choice["id"],
+        preset=choice["preset"],
+        source=source,
+    )
+    if reopened:
+        common.append_event(
+            manifest,
+            "reopened",
+            "reset G2/G3; return to slice_ready (material changed)",
+            stage="slice",
+            state_before=state,
+            state_after="slice_ready",
+        )
+    return {"material": choice, "reopened": reopened, "state": manifest["state"], "previous": before["id"]}
 
 
 def pick_g1_file(job: Path, explicit: str | None) -> Path:
@@ -135,6 +262,8 @@ def cmd_show(args) -> int:
     print(f"Route:  {m['mode']}")
     print(f"State:  {m['state']}")
     print(f"Dir:    {job}")
+    mat = current_material(cfg, m)
+    print(f"Material: {mat['id']} (preset={mat['preset']})")
     b = m.get("brief", {})
     if any(b.values()):
         print("Brief:  " + "; ".join(f"{k}={v}" for k, v in b.items() if v))
@@ -371,10 +500,125 @@ def cmd_feedback(args) -> int:
         state_before=before,
         state_after=before,
     )
+    # If the reviewer named exactly one material (e.g. "换成PLA材料"), the
+    # requested material becomes authoritative immediately. A stale slice is
+    # invalidated so the next slice uses it; ambiguous notes stay manual.
+    detected = detect_materials(cfg, note)
+    auto_material = None
+    if len(detected) == 1:
+        wanted = detected[0]
+        active = current_material(cfg, m)
+        if wanted["id"] != active["id"] or (m.get("material_choice") or {}).get("id") != wanted["id"]:
+            auto_material = apply_material(job, m, cfg, wanted, source="feedback", note=note)
+        elif before in MATERIAL_REOPEN_STATES:
+            # Already using that material: the normal reopen path still invalidates the stale slice.
+            auto_material = {"material": wanted, "reopened": False, "state": before, "previous": wanted["id"]}
+    elif len(detected) > 1:
+        print("Multiple materials mentioned in feedback; material left unchanged. Choose one explicitly with set-material.")
     common.save_manifest(args.job, m, cfg)
     print(f"{gate} CHANGES REQUESTED (not approved)")
     print(f"  note: {note[:300]}")
-    print(f"STATE {before} (unchanged)")
+    if auto_material:
+        print(f"MATERIAL {auto_material['previous']} -> {auto_material['material']['id']} ({auto_material['material']['preset']}) [source=feedback]")
+    print(f"STATE {m['state']}" + ("" if m["state"] != before else " (unchanged)"))
+    return 0
+
+
+def cmd_set_material(args) -> int:
+    """Change the job's material; any existing slice/G2/G3 become invalid."""
+    cfg, job, m = load(args)
+    material = find_material(cfg, args.material)
+    if not material:
+        available = ", ".join(x["id"] for x in material_options(cfg))
+        common.fail(f"Unknown material '{args.material}'. Available: {available}")
+    state = m["state"]
+    if state not in MATERIAL_ALLOWED_STATES:
+        common.fail(f"Cannot change material in state '{state}'.")
+    current = current_material(cfg, m)
+    same_explicit = (m.get("material_choice") or {}).get("id", "").lower() == material["id"].lower()
+    if current["id"].lower() == material["id"].lower() and same_explicit:
+        print(f"MATERIAL {material['id']} (unchanged)")
+        return 0
+    info = apply_material(job, m, cfg, material, source=args.source or "workbench", note=args.note or "")
+    common.save_manifest(args.job, m, cfg)
+    print(f"MATERIAL {info['previous']} -> {info['material']['id']} ({info['material']['preset']})")
+    if info["reopened"]:
+        print("REOPENED slice: stale G2/G3 reset; state=slice_ready")
+    print(f"STATE {info['state']}")
+    return 0
+
+
+def cmd_adopt_package(args) -> int:
+    """Adopt a user-modified print package, updating report/manifest hashes."""
+    cfg, job, m = load(args)
+    if m["state"] != "slice_review":
+        common.fail(f"Adopting a modified print package requires state 'slice_review', current is '{m['state']}'.")
+    package = job / "print" / "job.gcode.3mf"
+    if not package.exists():
+        common.fail("Print package missing: print/job.gcode.3mf")
+    report_path = job / "slice" / "report.json"
+    report = common.read_json(report_path)
+    if not report:
+        common.fail("Slice report is missing; re-slice before adopting a print package.")
+    try:
+        with zipfile.ZipFile(package) as zf:
+            bad = zf.testzip()
+            names = set(zf.namelist())
+    except zipfile.BadZipFile as exc:
+        common.fail(f"Not a valid 3MF/zip package: {exc}")
+    except OSError as exc:
+        common.fail(f"Cannot read print package: {exc}")
+    if bad:
+        common.fail(f"Print package is corrupt (first bad entry: {bad})")
+    if not any(re.fullmatch(r"Metadata/plate_\d+\.gcode", name) for name in names):
+        common.fail("Print package has no Metadata/plate_<n>.gcode; export a sliced .gcode.3mf from Bambu Studio.")
+    new_sha = common.sha256_file(package)
+    size = package.stat().st_size
+    old_sha = (report.get("print") or {}).get("package_sha256")
+    if old_sha == new_sha:
+        print("Print package already matches the slice report; nothing to adopt.")
+        return 0
+    report.setdefault("print", {})["package_sha256"] = new_sha
+    report["print"]["package_bytes"] = size
+    report["print"]["stats_note"] = "package replaced by user; time/filament stats are from the original slice"
+    report["adopted_package"] = {
+        "at": common.now_iso(),
+        "original_sha256": old_sha,
+        "adopted_sha256": new_sha,
+        "bytes": size,
+        "note": (args.note or "").strip()[:500],
+        "stats_source": "original_slice",
+    }
+    common.write_json(report_path, report)
+    m["state"] = "slice_review"
+    m.setdefault("gates", {})["G2"] = {"status": "pending"}
+    m.setdefault("files", {})["print_package"] = {"path": "print/job.gcode.3mf", "sha256": new_sha, "bytes": size}
+    m["files"]["slice_report"] = {"path": "slice/report.json", "sha256": common.sha256_file(report_path)}
+    m.setdefault("package_adoptions", []).append(
+        {
+            "at": common.now_iso(),
+            "original_sha256": old_sha,
+            "adopted_sha256": new_sha,
+            "bytes": size,
+            "note": (args.note or "").strip()[:500],
+        }
+    )
+    common.append_event(
+        m,
+        "print_package_adopted",
+        f"user-modified print package adopted: {str(old_sha)[:16]}… -> {new_sha[:16]}… ({size} bytes)" + (f"; note={args.note[:200]}" if args.note else ""),
+        state_before="slice_review",
+        state_after="slice_review",
+        package_sha256=new_sha,
+        previous_package_sha256=old_sha,
+        bytes=size,
+    )
+    common.save_manifest(args.job, m, cfg)
+    print("PRINT PACKAGE ADOPTED (user-modified version is now authoritative)")
+    print(f"  package: print/job.gcode.3mf ({size} bytes)")
+    print(f"  old sha: {old_sha}")
+    print(f"  new sha: {new_sha}")
+    print("  note: time/filament stats are from the original slice; G2 is still pending and must be approved.")
     return 0
 
 
@@ -424,6 +668,18 @@ def main() -> int:
     s.add_argument("--gate", required=True, choices=["G1", "G2", "G3"])
     s.add_argument("--note", default="")
     s.set_defaults(func=cmd_feedback)
+
+    s = sub.add_parser("set-material")
+    s.add_argument("--job", required=True)
+    s.add_argument("--material", required=True, help="material id/label/preset from config printer.materials")
+    s.add_argument("--source", default="workbench", help="workbench, feedback, cli, ...")
+    s.add_argument("--note", default="")
+    s.set_defaults(func=cmd_set_material)
+
+    s = sub.add_parser("adopt-package")
+    s.add_argument("--job", required=True)
+    s.add_argument("--note", default="")
+    s.set_defaults(func=cmd_adopt_package)
 
     s = sub.add_parser("verify")
     s.add_argument("--job", required=True)

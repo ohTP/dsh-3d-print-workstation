@@ -17,6 +17,8 @@
 - **G1 批准模型**：仅 `model_review` 状态可点；调用 `jobctl.py approve --gate G1`，锁定模型哈希。
 - **通过 / 需要修改（G1/G2/G3 通用）**：审核区可在「通过审核」与「需要修改」之间切换。通过时「审核备注（可选）」**可以完全留空**，直接批准即可；需要修改时填写「修改意见（必填）」，提交后**不会批准本次审核**，意见写入 manifest 的 `review_feedback` 与事件。G1 保持待审；G2 提交后自动退回切片准备（`slice_ready`）；G3 保持待放行，可用「退回模型审核/重新切片」继续处理。
 - **运行切片**：G1 通过且状态为 `slice_ready` 时可点；调用 `slice_pack.py --job ...`，生成切片报告、打印包与 `slice/preview.png`。
+- **切片前选材料（以你修改后的为准）**：G1 通过后，在「任务审核」或「切片报告」页选择材料（PLA / PETG / ABS / TPU / ASA / PA / PLA-CF / PA-CF，对应 Bambu Studio `Generic *` 预设）再运行切片。材料选择写入 `material_choice` 与 `brief.material`，切片报告/G2/G3 全部使用它；改材料会作废已有切片和 G2/G3、退回切片准备。若修改意见里明确写“换成PLA材料”等单一材料，会**自动采用**该材料并退回切片准备。
+- **采用你修改后的切片打印包**：如果你在 Bambu Studio 或其他工具里改过切片并重新导出 `print/job.gcode.3mf`，顶部会提示打印包与报告不一致；点「采用我修改后的打印包」会校验并按当前文件更新报告/绑定哈希，随后仍需你审核 G2。耗时/耗材统计仍来自原切片，仅供参考。
 - **G2 批准切片**：只在「切片报告」页、`slice_review` 状态可点；旁边就是报告、预览、警告和要绑定的打印包 SHA-256。
 - **G3 批准打印放行**：只在「打印状态」页、`ready_to_print` 状态可点；必须先勾选打印前检查，再确认。打印前检查的确认会作为 attestation 写入 G3 的审核备注，与 `jobctl` 记录一起留痕。**方案 A 就绪时，确认 G3 后会自动上传打印包并开始打印**（先 `jobctl` 绑定 G3，再 FTPS 上传、MQTT 启动，成功后才把任务切到 `printing`）；方案 B 或自动发送未就绪时仍只记录放行，由你在 Bambu Studio 手动发送。
 - **方案 A 自动发送**：网关脚本 `D:\AI3D\scripts\print_gateway.py`；打印机需开启 **LAN Only + 开发者模式**，并与电脑在同一局域网。上传到打印机根目录后发布 `project_file` 启动；要求打印机在发送前处于 `IDLE/FINISH` 且没有未清除的 `print_error`。**G3 仍是必须的人工门禁**：不会在切片完成时直接开打；也不会自动重放 start/stop。
@@ -54,14 +56,14 @@ Host 插件通过 DSH 的受认证 `/api` 通道注册仅 owner 可访问的精�
 - `GET /api/bambu-print/file?job=<job>&path=<rel>` — 仅任务目录内允许的文件
 - `GET /api/bambu-print/printer` — 打印机配置存在性、端口探测、工具/云端准备；不含密钥
 - `GET /api/bambu-print/sw-status?id=<job>` — 只读探测该任务的 SLDPRT 是否在 SOLIDWORKS 中打开、是否有未保存修改；不会启动 SolidWorks 或改模型
-- `POST /api/bambu-print/action` — `approve` / `request-changes` / `reopen` / `undo` / `sync-model` / `slice` / `state` / `open-bambu` / `open-solidworks` / `open-folder` / `save-printer` / `test-printer` / `import-printer` / `send-print` / `print-status` / `print-control`
+- `POST /api/bambu-print/action` — `approve` / `request-changes` / `reopen` / `undo` / `sync-model` / `slice` / `set-material` / `adopt-package` / `state` / `open-bambu` / `open-solidworks` / `open-folder` / `save-printer` / `test-printer` / `import-printer` / `send-print` / `print-status` / `print-control`
 - 所有请求必须经过 DSH 认证；非 owner 会被拒绝；job id、相对路径、扩展名均有白名单校验，文件读取/打开还会校验 `realpath` 不逃出任务目录。
 
 ## 安装与刷新
 
 仓库根目录就是 DSH bundle（`package.json` 的 `dsh.bundle.patch` 指向 `cordis.patch.yml`；`dsh.client` 声明 web Client）。通过 DSH 插件管理器以本仓库为来源安装后启用；同时它也是 `D:\AI3D` 工作流根目录（脚本、配置、模板、任务都在这里）。
 
-安装/更新后，如果左侧栏暂时没有「3D 打印」图标或按钮没变，请在浏览器/桌面窗口按 `Ctrl+F5`（Mac `Cmd+Shift+R`）强制刷新整个页面；页面上的「刷新」只刷新数据，不重新加载前端代码。页脚版本可作为确认：当前应为 `workbench v1.4.1`。若仍不更新，关闭工作台窗口重开或重启 DSH Desktop。
+安装/更新后，如果左侧栏暂时没有「3D 打印」图标或按钮没变，请在浏览器/桌面窗口按 `Ctrl+F5`（Mac `Cmd+Shift+R`）强制刷新整个页面；页面上的「刷新」只刷新数据，不重新加载前端代码。页脚版本可作为确认：当前应为 `workbench v1.4.2`。若仍不更新，关闭工作台窗口重开或重启 DSH Desktop。
 
 ## 本地验证记录
 
@@ -72,6 +74,8 @@ Host 插件通过 DSH 的受认证 `/api` 通道注册仅 owner 可访问的精�
 - 文件过滤已实测：详情接口只返回 `model`、`model_step`、`model_sldprt`、`project_3mf`、`print_package`；隐藏项仍在任务目录中，可用「打开任务目录」查看。
 - 打印设置/网关代码已验证（未接真实打印机）：`configure_printer.py` 保存/保留/校验逻辑、`import_bambu_printer.py` 从本地配置导入（不回显凭据）、`print_gateway.py send --dry-run` 生成 G3 绑定校验与 `project_file` 载荷、`probe` 连接失败信息、Host 打印机设置/网关就绪判断/动作参数校验。**真实 FTPS 上传、MQTT 启动、进度与控制尚未在硬件上验证**；需要打印机在线后做 Phase 0。
 - 审核「通过 / 需要修改」已实测：无备注可直接批准（G1 note 为空、状态进入 `slice_ready`）；G1 修改意见写 `review_feedback` 且状态不变；G2 修改意见记录后自动退回 `slice_ready`；G3 修改意见记录且保持 `ready_to_print`。
+- 切片前选材料已实测：临时任务从 PETG 改为 PLA 后切片，`slice/report.json` 的 `material` 为 PLA、`presets.filaments` 为 `Generic PLA`，G2 绑定哈希匹配；G2 修改意见“给我换成PETG材料”自动改用 PETG 并退回切片准备。
+- 采用修改后的打印包已实测：向 `print/job.gcode.3mf` 追加内容后，检测为与报告不一致；执行 `adopt-package` 后更新报告/Manifest 哈希、状态保持 `slice_review`、`print_package_adopted` 事件写入，G2 可重新审核。
 - 切片脚本已增加 `slice/preview.png` / `preview_small.png` 提取；G2 报告页使用该预览。
 - Client 模块已做语法检查、字典键/占位符审计、槽位注册验证；真实页面视觉、原生确认框与按钮点击需在 DSH 页面中确认（当前无浏览器截图控制）。
 

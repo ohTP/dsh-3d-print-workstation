@@ -1,6 +1,6 @@
 {
   "name": "dsh-3d-print-workstation",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "A DeepSeek Harness (DSH) plugin + local Windows workflow for Bambu Lab P1S 3D printing: SolidWorks/AI modeling handoff, G1/G2/G3 review gates, Bambu Studio slicing, optional LAN auto-send, live print status and controls.",
   "private": false,
   "type": "module",

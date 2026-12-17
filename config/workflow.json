@@ -18,6 +18,16 @@
     "machine_preset": "Bambu Lab P1S 0.4 nozzle",
     "process_preset": "0.20mm Standard @BBL X1C",
     "filament_preset": "Generic PETG",
+    "materials": [
+      {"id": "PLA", "label": "PLA", "preset": "Generic PLA", "filament_type": "PLA"},
+      {"id": "PETG", "label": "PETG", "preset": "Generic PETG", "filament_type": "PETG"},
+      {"id": "ABS", "label": "ABS", "preset": "Generic ABS", "filament_type": "ABS"},
+      {"id": "TPU", "label": "TPU", "preset": "Generic TPU", "filament_type": "TPU"},
+      {"id": "ASA", "label": "ASA", "preset": "Generic ASA", "filament_type": "ASA"},
+      {"id": "PA", "label": "PA", "preset": "Generic PA", "filament_type": "PA"},
+      {"id": "PLA-CF", "label": "PLA-CF", "preset": "Generic PLA-CF", "filament_type": "PLA-CF"},
+      {"id": "PA-CF", "label": "PA-CF", "preset": "Generic PA-CF", "filament_type": "PA-CF"}
+    ],
     "bed_type": "Textured PEI Plate",
     "bed_type_bambox": "textured_plate",
     "mode": null,

@@ -13,7 +13,7 @@
 
 它不是单纯的切片 GUI：核心是**任务目录 + 状态机 + 哈希门禁 + 可复核的审核页面**。适合 Windows 上使用 **Bambu Lab P1S + Bambu Studio + SolidWorks（可选）** 的个人/小工作室场景。
 
-> 当前版本：`1.4.1`。打印自动发送代码已实现并做了离线验证，但**尚未在真实 P1S 上完成端到端联调**；首次启用请先做 Phase 0 小件验证，详见 [docs/GATEWAY.md](docs/GATEWAY.md)。
+> 当前版本：`1.4.2`。打印自动发送代码已实现并做了离线验证，但**尚未在真实 P1S 上完成端到端联调**；首次启用请先做 Phase 0 小件验证，详见 [docs/GATEWAY.md](docs/GATEWAY.md)。
 
 <img src="./docs/flow.png" alt="图片 → 3D 模型 → 拓竹切片 → 3D 打印 流程图" width="100%" />
 
@@ -27,6 +27,8 @@
   - **G2 切片**：绑 `.gcode.3mf` 打印包哈希并校验与切片报告一致；
   - **G3 打印放行**：打印前检查 + 明确确认，之后才允许上传/启动。
 - **通过 / 需要修改**：审核区可切换「通过审核」和「需要修改」。通过时备注**可选**、可留空直接批准；需要修改时填写修改意见（不批准），写入 `review_feedback`。G1 保持待审；G2 自动退回切片准备；G3 保持待放行。
+- **切片前选材料（以你修改后的为准）**：G1 通过后，在「任务审核」或「切片报告」页先选材料（PLA / PETG / ABS / TPU / ASA / PA / PLA-CF / PA-CF，对应 Bambu Studio `Generic *` 预设），再运行切片；所选材料写入 `material_choice`，切片报告/G2/G3 全部使用它。改材料会作废旧切片与 G2/G3、退回切片准备；修改意见里明确写“换成PLA材料”会自动采用。
+- **采用你修改后的切片打印包**：在 Bambu Studio 或其他工具里改过切片并重新导出 `print/job.gcode.3mf` 后，页面会提示与切片报告不一致；点「采用我修改后的打印包」会校验并按你修改后的文件更新报告/绑定哈希，随后仍需你审核 G2（耗时/耗材统计仍来自原切片，仅供参考）。
 - **SolidWorks 源文件即真相**：在工作台打开 `.SLDPRT` 修改（保存或未保存均可），批准 G1 时会先自动保存/重新导出 STL/STEP、刷新审核图，再用修改后的 STL 绑定 G1；G1 后再改模型会阻止后续步骤并要求重审。
 - **文件规范**：每个任务的所有文件都在 `D:\AI3D\jobs\<id>\` 下；页面文件列表只显示源文件/3MF/STL，G-code/设置/报告留在任务目录，一键「打开任务目录」。
 - **自动发送（方案 A）**：打印机设置支持 IP/SN/access code、从本机 Bambu Studio 导入凭据、测试 MQTT 连接；G3 确认后自动上传并启动，失败可重试；保留方案 B（Bambu Studio 手动发送）。
@@ -42,7 +44,7 @@
 | `solidworks_model.py` | SolidWorks COM 参数化建模：SLDPRT/STEP/STL + 审核图 + build report |
 | `solidworks_sync.py` | 以当前 SLDPRT 为准重新导出 STL/STEP、校验 STL、刷新审核图 |
 | `open_solidworks.py` / `solidworks_status.py` | 在 SolidWorks 中打开模型 / 只读探测未保存修改 |
-| `jobctl.py` | 状态机、G1/G2/G3 批准与哈希、`feedback` 修改意见、`reopen`、`undo`、`verify` |
+| `jobctl.py` | 状态机、G1/G2/G3 批准与哈希、`feedback` 修改意见、`set-material` 材料、`adopt-package` 采用修改后的打印包、`reopen`、`undo`、`verify` |
 | `slice_pack.py` | Bambu Studio 预设合并 → 切片 → 项目 3MF → 设置 → `.gcode.3mf` 打包/校验 |
 | `print_gateway.py` | 本地 FTPS 上传 + MQTT `project_file` 启动、状态查询、暂停/继续/停止 |
 | `configure_printer.py` / `import_bambu_printer.py` | 保存打印机设置 / 从本机 Bambu Studio 导入 SN 与 access code（不回显） |
@@ -92,7 +94,7 @@ uv pip install --python .venv\Scripts\python.exe -r requirements.txt
 dsh plugin --profile desktop add D:\AI3D
 ```
 
-也可以在 DSH 桌面版 **插件 → 添加插件** 中选择 `D:\AI3D`。安装/更新后重启 DSH 或强制刷新页面（`Ctrl+F5`）；页脚应显示 `workbench v1.4.1`。
+也可以在 DSH 桌面版 **插件 → 添加插件** 中选择 `D:\AI3D`。安装/更新后重启 DSH 或强制刷新页面（`Ctrl+F5`）；页脚应显示 `workbench v1.4.2`。
 
 > 如果只想安装插件、已有独立的 `D:\AI3D` 工作流，也可用 `dsh plugin --profile desktop add github:ohTP/dsh-3d-print-workstation`。完整工作站（含脚本/任务目录）推荐上面的本地克隆安装。
 
@@ -201,7 +203,7 @@ python -m compileall -q scripts    # 检查 Python 语法
 
 ## English
 
-A DeepSeek Harness (DSH) plugin plus a local Windows workflow for Bambu Lab P1S 3D printing. It adds a **3D print workstation** sidebar panel with task review, G1/G2/G3 hash gates, SolidWorks source editing and re-export, Bambu Studio slicing, optional LAN auto-send after G3 (FTPS + MQTT), live print progress, and pause/resume/stop controls.
+A DeepSeek Harness (DSH) plugin plus a local Windows workflow for Bambu Lab P1S 3D printing. It adds a **3D print workstation** sidebar panel with task review, G1/G2/G3 hash gates, SolidWorks source editing and re-export, per-job material selection before slicing, adoption of user-modified print packages, Bambu Studio slicing, optional LAN auto-send after G3 (FTPS + MQTT), live print progress, and pause/resume/stop controls.
 
 The repository is both the DSH plugin (repo root) and the `D:\AI3D` workflow root (`scripts/`, `config/`, `templates/`, `docs/`, `skill/`). For the complete workstation, clone it to `D:\AI3D`, install the Python requirements, add the local folder as a DSH plugin, and install the bundled skill. Auto-send requires LAN Only + Developer Mode on a P1S and is **not yet hardware-validated**; use Phase 0 first. See [docs/GATEWAY.md](docs/GATEWAY.md), [docs/PLUGIN.md](docs/PLUGIN.md), and [docs/SOLIDWORKS.md](docs/SOLIDWORKS.md).
 

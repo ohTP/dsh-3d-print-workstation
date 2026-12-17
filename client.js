@@ -155,7 +155,7 @@ window.__ModuleLoader__.load({
       reviewChangesDone: '修改意见已提交，本次未批准；请在对话里让我按意见修改，或调整后重新审核。',
       reviewChangesDoneG1: '修改意见已提交（未批准）；请在对话里让我按意见修改模型。',
       reviewChangesDoneG2: '修改意见已提交（未批准）；已退回切片准备，修改后请重新切片。',
-      reviewChangesDoneG3: '修改意见已提交（未批准）；请用「退回模型审核」或「重新切片」调整后再放行。',
+      reviewChangesDoneG3: '修改意见已提交（未批准）；如涉及材料变更会自动退回切片准备，否则请用「退回模型审核」或「重新切片」调整后再放行。',
       reviewLatestFeedback: '最近修改意见：',
       reviewConfirmG1: '确认“{job}”的模型通过并锁定哈希？文件：{file}；SHA-256：{sha}',
       reviewConfirmG1WithSource: '确认“{job}”的模型通过并锁定哈希？文件：{file}；当前哈希：{sha}。如果你在 SOLIDWORKS 里改过模型（包含未保存修改），会先按当前模型重新导出 STL/STEP 再锁定。',
@@ -211,6 +211,19 @@ window.__ModuleLoader__.load({
       slicePreview: '切片预览',
       sliceNoPreview: '暂无切片预览图',
       sliceGenerated: '生成于 {time}',
+      sliceMaterialLabel: '材料',
+      sliceMaterialHint: '先选材料再切片；之后都以你选的材料为准，修改材料会作废已有切片/G2/G3。',
+      sliceMaterialUpdated: '材料已改为 {material}；请重新切片，后续以新材料为准。',
+      sliceMaterialUpdatedReopen: '材料已改为 {material}；原切片/G2/G3 已失效，已退回切片准备。',
+      sliceMaterialChangeConfirm: '确认把“{job}”的材料从 {from} 改为 {to}？已有切片和 G2/G3 会失效，需要重新切片。',
+      slicePrepTitle: '准备切片',
+      slicePrepStale: '上次切片报告已失效（状态或材料已变）；重新切片后才会进入 G2，新切片会以当前材料为准。',
+      slicePrepMaterialHint: '选择材料后运行切片；之后的 G2/G3 都使用这份材料。',
+      packageAdoptHint: '检测到 print/job.gcode.3mf 已被你修改，与上次切片报告不一致。可采用你修改后的打印包为准，采用后仍需你审核 G2。',
+      packageAdoptAction: '采用我修改后的打印包',
+      packageAdoptConfirm: '确认以当前 print/job.gcode.3mf 作为“{job}”的打印包？将更新校验哈希；耗时/耗材统计仍来自原切片，G2 保持待审。',
+      packageAdoptDone: '已采用你修改后的打印包；请审核 G2',
+      packageAdoptedNote: '当前打印包是你修改后的版本，已采用；耗时/耗材统计来自原切片，仅供参考。',
       sliceOpenProject: '在 Bambu Studio 打开项目',
       sliceOpenPackage: '在 Bambu Studio 打开打印包',
       sliceGoPrint: '查看打印状态',
@@ -498,7 +511,7 @@ window.__ModuleLoader__.load({
       reviewChangesDone: 'Change request submitted; not approved. Ask me in chat to apply it, or revise and review again.',
       reviewChangesDoneG1: 'Change request submitted (not approved); ask me in chat to revise the model accordingly.',
       reviewChangesDoneG2: 'Change request submitted (not approved); returned to ready-to-slice. Re-slice after changes.',
-      reviewChangesDoneG3: 'Change request submitted (not approved); use Reopen model or Re-slice before authorizing again.',
+      reviewChangesDoneG3: 'Change request submitted (not approved); a material change automatically reopens slicing, otherwise use Reopen model or Re-slice before authorizing again.',
       reviewLatestFeedback: 'Latest change request:',
       reviewConfirmG1: 'Approve the model for "{job}" and bind its hash? File: {file}; SHA-256: {sha}',
       reviewConfirmG1WithSource: 'Approve the model for "{job}" and bind its hash? File: {file}; current hash: {sha}. If you edited the model in SOLIDWORKS (even unsaved), it will be re-exported to STL/STEP before binding.',
@@ -554,6 +567,19 @@ window.__ModuleLoader__.load({
       slicePreview: 'Slice preview',
       sliceNoPreview: 'No slice preview yet',
       sliceGenerated: 'Generated {time}',
+      sliceMaterialLabel: 'Material',
+      sliceMaterialHint: 'Pick the material before slicing; later G2/G3 follow your choice, and changing it invalidates any existing slice/G2/G3.',
+      sliceMaterialUpdated: 'Material changed to {material}; re-slice so later steps use it.',
+      sliceMaterialUpdatedReopen: 'Material changed to {material}; the old slice and G2/G3 were invalidated; back to ready-to-slice.',
+      sliceMaterialChangeConfirm: 'Change the material for "{job}" from {from} to {to}? The existing slice and G2/G3 will be invalidated and must be re-sliced.',
+      slicePrepTitle: 'Prepare slice',
+      slicePrepStale: 'The previous slice report is stale (state or material changed). Re-slice to enter G2; the new slice uses the current material.',
+      slicePrepMaterialHint: 'Choose the material, then run slicing; G2/G3 will use it.',
+      packageAdoptHint: 'print/job.gcode.3mf was modified and no longer matches the slice report. You can adopt your modified package; G2 still needs your approval.',
+      packageAdoptAction: 'Adopt my modified print package',
+      packageAdoptConfirm: 'Adopt the current print/job.gcode.3mf as the package for "{job}"? Its hash will be re-bound; time/filament stats stay from the original slice, and G2 remains pending.',
+      packageAdoptDone: 'Adopted your modified print package; review G2',
+      packageAdoptedNote: 'This print package is your modified version and has been adopted; time/filament stats are from the original slice and are informational only.',
       sliceOpenProject: 'Open project in Bambu Studio',
       sliceOpenPackage: 'Open print package in Bambu Studio',
       sliceGoPrint: 'View printer status',
@@ -816,8 +842,9 @@ window.__ModuleLoader__.load({
     .b3d-print-row span:last-child { text-align: right; overflow-wrap: anywhere; }
     .b3d-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; margin-top: 10px; }
     .b3d-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--dsw-alias-label-secondary); min-width: 0; }
-    .b3d-input { width: 100%; box-sizing: border-box; background: var(--dsw-alias-bg-layer-2); color: inherit; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; padding: 7px 9px; font-size: 12px; font-family: inherit; }
-    .b3d-input:focus { outline: none; border-color: var(--dsw-alias-border-l2, #888); }
+  .b3d-input { width: 100%; box-sizing: border-box; background: var(--dsw-alias-bg-layer-2); color: inherit; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; padding: 7px 9px; font-size: 12px; font-family: inherit; }
+  .b3d-input:focus { outline: none; border-color: var(--dsw-alias-border-l2, #888); }
+  .b3d-select { width: auto; min-width: 190px; cursor: pointer; }
     .b3d-progress { height: 6px; background: var(--dsw-alias-bg-layer-2); border-radius: 999px; overflow: hidden; margin-top: 6px; }
     .b3d-progress-bar { height: 100%; background: var(--dsw-alias-brand-primary, #4f8cff); border-radius: 999px; transition: width .3s ease; }
     @media (max-width: 760px) { .b3d-form-grid { grid-template-columns: 1fr; } }
@@ -1013,6 +1040,13 @@ window.__ModuleLoader__.load({
       if (source.status === 'source_missing') return { tone: 'warn', text: t('sourceSourceMissing'), action: null }
       if (source.status === 'stl_missing') return { tone: 'error', text: t('sourceStlMissing'), action: 'sync', label: t('sourceSyncNow') }
       return null
+    }
+
+    function packageNotice(detail, t) {
+      const pkg = detail?.package
+      if (!pkg || !pkg.exists || pkg.matches_report !== false) return null
+      if (detail?.job?.state !== 'slice_review' || !detail?.slice) return null
+      return { tone: 'warn', text: t('packageAdoptHint'), action: 'adopt', label: t('packageAdoptAction') }
     }
 
     function gateButtonTone(gate) {
@@ -1357,7 +1391,29 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function ContextHint({ job, t, busy, onOpenBambu, onSlice }) {
+    function MaterialPicker({ detail, t, busy, onSetMaterial, disabled = false }) {
+      const options = detail?.material_options || []
+      const current = detail?.material?.id || ''
+      if (!options.length) return null
+      return h('div', { className: 'b3d-toolbar', style: { marginTop: 8, marginBottom: 8, alignItems: 'center' } },
+        h('span', { className: 'b3d-strong', style: { fontSize: 12.5 } }, t('sliceMaterialLabel')),
+        h('select', {
+          className: 'b3d-input b3d-select',
+          value: current,
+          disabled: Boolean(busy) || disabled,
+          'aria-label': t('sliceMaterialLabel'),
+          onChange: (event) => {
+            const value = event.target.value
+            if (value && value !== current && onSetMaterial) onSetMaterial(value)
+          },
+        }, options.map((option) => h('option', { key: option.id, value: option.id },
+          option.preset && option.preset !== option.label ? `${option.label} · ${option.preset}` : option.label,
+        ))),
+        h('span', { className: 'b3d-muted', style: { fontSize: 11.5 } }, t('sliceMaterialHint')),
+      )
+    }
+
+    function ContextHint({ detail, job, t, busy, onOpenBambu, onSlice, onSetMaterial }) {
       const state = job.state
       const hintKey = {
         intake: 'hintIntake', modeling: 'hintModeling', slice_ready: 'hintSliceReady', slicing: 'hintSlicing',
@@ -1370,8 +1426,12 @@ window.__ModuleLoader__.load({
         h('div', { className: 'b3d-hint' },
           h('span', { className: 'b3d-hint-strong' }, t(hintKey)),
         ),
-        showSlice ? h('div', { className: 'b3d-toolbar b3d-mt10' },
-          h(Button, { tone: 'primary', onClick: onSlice, disabled: Boolean(busy) }, busy === 'slice' ? h(Spinner) : null, busy === 'slice' ? t('sliceRunning') : t('sliceRun')),
+        showSlice ? h('div', { className: 'b3d-mt10' },
+          h(MaterialPicker, { detail, t, busy, onSetMaterial }),
+          h('div', { className: 'b3d-toolbar' },
+            h(Button, { tone: 'primary', onClick: onSlice, disabled: Boolean(busy) }, busy === 'slice' ? h(Spinner) : null, busy === 'slice' ? t('sliceRunning') : t('sliceRun')),
+            h('span', { className: 'b3d-muted', style: { fontSize: 11.5 } }, t('slicePrepMaterialHint')),
+          ),
         ) : null,
         showOpen ? h('div', { className: 'b3d-toolbar b3d-mt10' },
           h(Button, { tone: 'primary', onClick: () => onOpenBambu('print/job.gcode.3mf'), disabled: Boolean(busy) }, t('sliceOpenPackage')),
@@ -1437,7 +1497,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function ReviewTab({ detail, nextGate, t, note, setNote, preflightChecked, setPreflightChecked, busy, onApprove, onRequestChanges, reviewMode, setReviewMode, onReopen, onState, onSlice, onOpenBambu, onOpenSolidWorks, onOpenFolder, swDirty = false, onCopy, onZoom, onTab }) {
+    function ReviewTab({ detail, nextGate, t, note, setNote, preflightChecked, setPreflightChecked, busy, onApprove, onRequestChanges, reviewMode, setReviewMode, onReopen, onState, onSlice, onSetMaterial, onOpenBambu, onOpenSolidWorks, onOpenFolder, swDirty = false, onCopy, onZoom, onTab }) {
       const job = detail.job
       const brief = job.brief || {}
       const reviewImages = detail.images?.review || []
@@ -1493,7 +1553,7 @@ window.__ModuleLoader__.load({
         ),
         nextGate === 'G1' ? h(GateAction, { detail, gate: 'G1', t, note, setNote, preflightChecked, setPreflightChecked, busy, onApprove, onRequestChanges, mode: reviewMode, setMode: setReviewMode, solidworksFile: sldprtArtifact?.path || null, onOpenSolidWorks })
           : (nextGate === 'G2' || nextGate === 'G3') ? h(NextStepCard, { detail, gate: nextGate, t, onTab })
-            : h(ContextHint, { job, t, busy, onOpenBambu, onSlice }),
+            : h(ContextHint, { detail, job, t, busy, onOpenBambu, onSlice, onSetMaterial }),
         h(Card, {
           title: t('jobArtifacts'),
           extra: onOpenFolder ? h(Button, { size: 'sm', tone: 'ghost', onClick: onOpenFolder, disabled: Boolean(busy) }, t('jobOpenFolder')) : null,
@@ -1506,10 +1566,35 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function SliceTab({ detail, nextGate, t, note, setNote, preflightChecked, setPreflightChecked, busy, onApprove, onRequestChanges, reviewMode, setReviewMode, onSlice, onOpenBambu, onOpenSolidWorks, onOpenFolder, onCopy, onZoom, onTab }) {
+    function SliceTab({ detail, nextGate, t, note, setNote, preflightChecked, setPreflightChecked, busy, onApprove, onRequestChanges, reviewMode, setReviewMode, onSlice, onSetMaterial, onOpenBambu, onOpenSolidWorks, onOpenFolder, onCopy, onZoom, onTab }) {
       const job = detail.job
       const report = detail.slice
-      if (!report) {
+      const state = job.state
+      if (state === 'slice_ready') {
+        return h('div', null,
+          h(JobIdentity, { job, t, extra: [
+            h(Button, { key: 'back', tone: 'ghost', onClick: () => onTab('review') }, t('backToReview')),
+            onOpenFolder ? h(Button, { key: 'folder', tone: 'ghost', onClick: onOpenFolder, disabled: Boolean(busy) }, t('jobOpenFolder')) : null,
+          ] }),
+          report ? h('div', { className: 'b3d-banner b3d-banner-warn', style: { marginBottom: 14 } }, t('slicePrepStale')) : null,
+          h(Card, { title: t('slicePrepTitle') },
+            h('div', { className: 'b3d-muted', style: { marginBottom: 4, fontSize: 12.5 } }, t('slicePrepMaterialHint')),
+            h(MaterialPicker, { detail, t, busy, onSetMaterial }),
+            h('div', { className: 'b3d-toolbar', style: { marginTop: 8 } },
+              h(Button, { tone: 'primary', onClick: onSlice, disabled: Boolean(busy) }, busy === 'slice' ? h(Spinner) : null, busy === 'slice' ? t('sliceRunning') : t('sliceRun')),
+              h('span', { className: 'b3d-muted', style: { fontSize: 11.5 } }, t('hintSliceReady')),
+            ),
+          ),
+          h(Card, {
+            title: t('jobArtifacts'),
+            extra: onOpenFolder ? h(Button, { size: 'sm', tone: 'ghost', onClick: onOpenFolder, disabled: Boolean(busy) }, t('jobOpenFolder')) : null,
+          },
+            h('div', { className: 'b3d-muted', style: { marginBottom: 8, fontSize: 11.5 } }, t('jobArtifactsHint')),
+            h(ArtifactList, { detail, t, busy, onOpenBambu, onOpenSolidWorks, onCopy }),
+          ),
+        )
+      }
+      if (!report || ['intake', 'modeling', 'model_review', 'slicing'].includes(state)) {
         const canSlice = job.state === 'slice_ready'
         const waitingModel = job.state === 'model_review' || job.state === 'intake' || job.state === 'modeling'
         return h('div', null,
@@ -1544,6 +1629,10 @@ window.__ModuleLoader__.load({
           onOpenFolder ? h(Button, { key: 'folder', tone: 'ghost', onClick: onOpenFolder, disabled: Boolean(busy) }, t('jobOpenFolder')) : null,
         ] }),
         packageBlocked ? h('div', { className: 'b3d-banner b3d-banner-warn', style: { marginBottom: 14 } }, t('slicePackageChanged')) : null,
+        h(Card, { title: t('sliceMaterialLabel') },
+          h(MaterialPicker, { detail, t, busy, onSetMaterial, disabled: ['printing', 'done', 'failed', 'cancelled'].includes(state) }),
+          report.adopted_package ? h('div', { className: 'b3d-banner b3d-banner-warn', style: { marginTop: 8, marginBottom: 0 } }, t('packageAdoptedNote')) : null,
+        ),
         h(Card, { title: t('tabsSlice'), extra: report.generated_at ? t('sliceGenerated', { time: formatTime(report.generated_at) }) : null },
           h('div', { className: 'b3d-summary' },
             h('div', { className: 'b3d-stat' }, h('div', { className: 'b3d-stat-label' }, t('sliceTime')), h('div', { className: 'b3d-stat-value' }, print.prediction_min != null ? `${print.prediction_min} min` : '—'), h('div', { className: 'b3d-stat-sub' }, print.prediction_s != null ? `${print.prediction_s} s` : '')),
@@ -1969,6 +2058,7 @@ window.__ModuleLoader__.load({
       const sourceHasSldprt = Boolean(activeDetail?.model_source?.sldprt?.exists)
       const swDirty = Boolean(swStatus?.dirty && swStatus?.job_id === activeJobId)
       const sourceInfo = activeDetail ? sourceNotice(activeDetail, t, swDirty) : null
+      const packageInfoNotice = activeDetail ? packageNotice(activeDetail, t) : null
       const gatewayReady = Boolean(printer?.gateway?.available)
       useEffect(() => {
         setNote('')
@@ -2204,6 +2294,32 @@ window.__ModuleLoader__.load({
         }
         return ok
       }, [activeDetail, activeJobId, nextGate, note, doAction, t])
+
+      const onSetMaterial = useCallback((materialId) => {
+        if (!activeDetail || !activeJobId || !materialId) return
+        const current = activeDetail.material?.id || ''
+        if (materialId === current) return
+        const state = activeDetail.job.state
+        const labelOf = (id) => (activeDetail.material_options || []).find((item) => item.id === id)?.label || id
+        const invalidatesSlice = ['slice_review', 'ready_to_print', 'printing_authorized'].includes(state)
+        const confirmText = invalidatesSlice
+          ? t('sliceMaterialChangeConfirm', { job: jobLabelOf(activeDetail), from: current || '—', to: labelOf(materialId) })
+          : ''
+        const successText = invalidatesSlice
+          ? t('sliceMaterialUpdatedReopen', { material: labelOf(materialId) })
+          : t('sliceMaterialUpdated', { material: labelOf(materialId) })
+        doAction(activeJobId, { action: 'set-material', material: materialId }, confirmText, successText)
+      }, [activeDetail, activeJobId, doAction, t])
+
+      const onAdoptPackage = useCallback(() => {
+        if (!activeDetail || !activeJobId) return
+        doAction(
+          activeJobId,
+          { action: 'adopt-package' },
+          t('packageAdoptConfirm', { job: jobLabelOf(activeDetail) }),
+          t('packageAdoptDone'),
+        )
+      }, [activeDetail, activeJobId, doAction, t])
 
       const onReopen = useCallback((stage) => {
         if (!activeDetail) return
@@ -2506,12 +2622,12 @@ window.__ModuleLoader__.load({
       } else if (tab === 'review') {
         content = h(ReviewTab, {
           detail: activeDetail, nextGate, t, note, setNote, preflightChecked, setPreflightChecked, busy,
-          onApprove, onRequestChanges, reviewMode, setReviewMode, onReopen, onState, onSlice, onOpenBambu, onOpenSolidWorks, onOpenFolder, swDirty, onCopy, onZoom, onTab,
+          onApprove, onRequestChanges, reviewMode, setReviewMode, onReopen, onState, onSlice, onSetMaterial, onOpenBambu, onOpenSolidWorks, onOpenFolder, swDirty, onCopy, onZoom, onTab,
         })
       } else if (tab === 'slice') {
         content = h(SliceTab, {
           detail: activeDetail, nextGate, t, note, setNote, preflightChecked, setPreflightChecked, busy,
-          onApprove, onRequestChanges, reviewMode, setReviewMode, onSlice, onOpenBambu, onOpenSolidWorks, onOpenFolder, onCopy, onZoom, onTab,
+          onApprove, onRequestChanges, reviewMode, setReviewMode, onSlice, onSetMaterial, onOpenBambu, onOpenSolidWorks, onOpenFolder, onCopy, onZoom, onTab,
         })
       } else {
         content = h(PrintTab, {
@@ -2571,13 +2687,17 @@ window.__ModuleLoader__.load({
               : sourceInfo.action === 'reopen' ? h(Button, { tone: 'warn', onClick: () => onReopen('model'), disabled: Boolean(busy) }, sourceInfo.label)
                 : null,
           ) : null,
+          packageInfoNotice ? h('div', { className: 'b3d-banner b3d-banner-warn', style: { marginBottom: 12, alignItems: 'center' } },
+            h('div', null, h('span', null, packageInfoNotice.text)),
+            packageInfoNotice.action === 'adopt' ? h(Button, { tone: 'warn', onClick: onAdoptPackage, disabled: Boolean(busy) }, packageInfoNotice.label) : null,
+          ) : null,
           h('div', { className: 'b3d-layout' },
             h(JobList, { jobs, selected, onSelect, loading, error, t }),
             h('main', { className: 'b3d-main', id: 'b3d-tabpanel', role: 'tabpanel', 'aria-labelledby': `b3d-tab-${tab}` }, content),
           ),
           h('footer', { className: 'b3d-footer' },
             h('span', null, t('serviceNote')),
-            h('span', { className: 'b3d-muted' }, 'workbench v1.4.1'),
+            h('span', { className: 'b3d-muted' }, 'workbench v1.4.2'),
           ),
           lightbox ? h('div', {
             className: 'b3d-lightbox',

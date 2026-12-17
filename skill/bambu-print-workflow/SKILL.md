@@ -1,6 +1,6 @@
 ---
 name: bambu-print-workflow
-description: "Run the user's fixed image-to-3D-print workflow on their Bambu Lab P1S: intake images/models, route (AI appearance / SolidWorks functional / replica), G1 model review, Bambu Studio CLI slice + .gcode.3mf pack, G2 slice review, G3 print preflight, upload/monitor. Use whenever the user sends images/models for 3D printing, mentions 3D打印/建模/切片/拓竹/Bambu/P1S/打印, or invokes /bambu-print-workflow."
+description: "Run the fixed image-to-3D-print workflow on a Bambu Lab P1S: intake, route (AI/SolidWorks/replica), G1 review, CLI slice + .gcode.3mf, G2 review, G3 preflight, upload/monitor. Use for 3D打印/建模/切片/拓竹/Bambu/P1S/打印 or /bambu-print-workflow."
 whenToUse: "用户发来图片/模型要做 3D 打印，或说“按3D打印流程做”“打印/建模/切片/拓竹/Bambu/P1S”，或输入 /bambu-print-workflow。"
 ---
 
@@ -14,7 +14,8 @@ Fixed pipeline in `D:\AI3D`; keep 3 gates and an auditable manifest. Never inven
 - **SOLIDWORKS 2026 SP0 + COM auto-modeling OK**; **Blender NOT installed**; printer not configured; gateway ready (untested); cloud keys missing; `cloud_upload_consent=false`.
 - Root `D:\AI3D` (ASCII paths, never Chinese cwd); Python `D:\AI3D\.venv\Scripts\python.exe`; guide `D:\AI3D\README.md`; state `D:\AI3D\jobs\<id>\manifest.json`.
 - Scripts enforce gates/hashes. Never bypass by editing manifest directly.
-- **SolidWorks edits win**: edits in `final/model.sldprt` (saved/unsaved) take precedence. Before G1 run `solidworks_sync.py --job <id> --auto` (re-exports STL/STEP, previews, baselines). Edits after G1 block later gates until sync/reopen + re-approve.
+- **SolidWorks edits win**: `final/model.sldprt` edits (saved/unsaved) take precedence. Before G1 run `solidworks_sync.py --job <id> --auto` (re-export STL/STEP, previews, baselines); after G1, sync/reopen + re-approve.
+- **Slice edits win**: material is per-job (`jobctl set-material --job <id> --material PLA`); slice uses it; changes reopen. Modified `print/job.gcode.3mf`: `jobctl adopt-package --job <id>` (updates hash; G2 still needs approval).
 
 ## Start every run
 
@@ -67,15 +68,15 @@ $py = 'D:\AI3D\.venv\Scripts\python.exe'
 & $py D:\AI3D\scripts\jobctl.py undo --job <id>                     # misclick: step back one state/gate
 ```
 
-- `slice_pack.py` builds presets, exports project 3MF, slices to `slice/plate_1.gcode`+`result.json`, settings, packs/validates `print/job.gcode.3mf`. Close Bambu Studio GUI first; read files, not stdout.
-- Change material/bed/process via flags/config, re-run and re-approve G2.
+- `slice_pack.py` builds presets → project 3MF → gcode/result/settings → packs/validates `print/job.gcode.3mf`. Close Bambu Studio GUI; read files, not stdout.
+- Material via workbench/`set-material`; bed/process via flags/config; re-slice + G2.
 
 ## Stage notes
 
 - **AI route**: call provider APIs with env keys; 3 candidates (A=Hy3D 3.6, B=Rodin 2.5, C=Tripo H3.5); raw outputs under `candidates/`; record provider/params/credits. No local generative models on 4GB A400; missing keys → tell user env vars.
 - **SolidWorks route**: dimension-driven prismatic parts → write CAD spec (`D:\AI3D\docs\solidworks-automation.md`), run `solidworks_model.py --job <id> --spec <json>`; builds SLDPRT/STEP/STL + `review/cad_*.png` + build report, sets `model_review`/G1 pending (never approve G1). Supports Front Plane rect/circle/polygon + Z add/cut + holes/bosses/pockets/through cuts; no fillets/chamfers/threads/side holes/freeform/assemblies/drawings (complex → manual).
 - **Review (G1)**: contact sheet/turntable/health/risks; check watertight, manifold, thin walls, overhang, base, size; scale before judging thin walls; templates in `D:\AI3D\templates\`; Blender missing → Python render and say so; don't skip G1.
-- **G2**: present time, filament g, material/bed/nozzle, warnings, changes, package SHA-256, project 3MF path, `.gcode.3mf`; use `templates\slice_review.md`.
+- **G2**: present time, filament g, material/bed/nozzle, warnings, changes, package SHA-256, project 3MF path; use `templates\slice_review.md`.
 - **G3 preflight**: printer online/idle/no errors; bed clear + plate match; filament type/color/amount + AMS; nozzle; microSD writable; verify gates; explicit user start. Plan A: LAN Only+Dev Mode, Bambu Studio/Handy closed; Plan B: GUI send.
 
 ## User commands
@@ -91,4 +92,4 @@ $py = 'D:\AI3D\.venv\Scripts\python.exe'
 
 ## References
 
-`D:\AI3D\README.md` (ops, scripts, setup) · `D:\AI3D\config\workflow.json` · `D:\AI3D\templates\*` · `docs/GATEWAY.md` (printer gateway) · `docs/SOLIDWORKS.md`.
+`D:\AI3D\README.md` (ops, scripts, pending setup) · `D:\AI3D\config\workflow.json` · `D:\AI3D\templates\*` · `C:\Users\admin\Desktop\AI工作站\3D打印全流程方案.pdf` (costs/auth/risks).

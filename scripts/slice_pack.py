@@ -145,7 +145,11 @@ def main() -> int:
             except OSError:
                 pass
 
-    filaments = args.filament or [cfg["printer"]["filament_preset"]]
+    # The job's user-selected material is authoritative; config default is only
+    # a fallback. --filament still wins when passed explicitly.
+    material_choice = (manifest or {}).get("material_choice") or {}
+    manifest_preset = material_choice.get("preset") if isinstance(material_choice, dict) else None
+    filaments = args.filament or [manifest_preset or cfg["printer"]["filament_preset"]]
     meta = presets_mod.build(presets_dir, args.machine, args.process, filaments, args.bed_type, Path(cfg["paths"]["bambu_resources"]))
     machine_json = presets_dir / "machine.json"
     process_json = presets_dir / "process.json"
@@ -286,11 +290,30 @@ def main() -> int:
     except Exception:
         preview_file = None
 
+    if isinstance(material_choice, dict) and material_choice.get("preset") == filaments[0]:
+        material_meta = {
+            "id": material_choice.get("id") or filaments[0].split()[-1],
+            "label": material_choice.get("label") or filaments[0].split()[-1],
+            "preset": material_choice.get("preset") or filaments[0],
+            "filament_type": material_choice.get("filament_type") or filaments[0].split()[-1],
+            "source": material_choice.get("source") or "manifest",
+        }
+    else:
+        fallback_label = filaments[0].split()[-1] if filaments else "PLA"
+        material_meta = {
+            "id": fallback_label,
+            "label": fallback_label,
+            "preset": filaments[0] if filaments else "",
+            "filament_type": fallback_label,
+            "source": "slice-args" if args.filament else "config",
+        }
+
     report = {
         "schema": 1,
         "job_id": args.job,
         "generated_at": common.now_iso(),
         "model": {"path": rel(job, model) if job else str(model), "sha256": common.sha256_file(model), "bytes": model.stat().st_size},
+        "material": material_meta,
         "presets": {"machine": args.machine, "process": args.process, "filaments": filaments, "bed_type": args.bed_type},
         "slicer": {"exe": str(exe), "version": version, "result_return_code": res.get("return_code")},
         "print": {
@@ -330,7 +353,7 @@ def main() -> int:
         common.append_event(
             manifest,
             "slice_pack_done",
-            f"print time {prediction}s, filament {total_weight:.2f}g, package {rel(job, package)}",
+            f"print time {prediction}s, material {material_meta['id']} ({material_meta['preset']}), filament {total_weight:.2f}g, package {rel(job, package)}",
             state_before="slicing",
             state_after="slice_review",
             print_seconds=prediction,
